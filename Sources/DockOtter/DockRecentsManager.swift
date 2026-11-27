@@ -508,7 +508,10 @@ final class DockRecentsManager: ObservableObject {
         var bundleIds = Set<String>()
         var paths = Set<String>()
 
-        for app in NSWorkspace.shared.runningApplications where !app.isTerminated {
+        // 仅将 Dock 栏带运行小圆点的前台应用（.regular）视为“运行中保留”；
+        // 退回顶部菜单栏的 .accessory / .prohibited 后台应用若滞留 Dock，可安全移除图标而不影响其后台运行。
+        for app in NSWorkspace.shared.runningApplications
+            where !app.isTerminated && app.activationPolicy == .regular {
             if let bid = app.bundleIdentifier?.lowercased() {
                 bundleIds.insert(bid)
             }

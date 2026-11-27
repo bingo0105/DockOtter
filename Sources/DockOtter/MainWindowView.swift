@@ -173,7 +173,7 @@ struct MainWindowView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("DockOtter")
                         .font(.system(size: 14, weight: .semibold))
-                    Text("v1.0.0")
+                    Text("v\(updateChecker.currentVersion)")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
