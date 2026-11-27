@@ -120,8 +120,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         newWindow.isOpaque = false
         newWindow.backgroundColor = .clear
         newWindow.appearance = NSAppearance(named: .vibrantLight)
-        newWindow.minSize = NSSize(width: 660, height: 500)
+        newWindow.minSize = NSSize(width: 660, height: 520)
         newWindow.contentViewController = hostingController
+        newWindow.setContentSize(NSSize(width: 740, height: 600))
         newWindow.isReleasedWhenClosed = false
         newWindow.delegate = self
         newWindow.center()
