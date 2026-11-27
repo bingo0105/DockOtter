@@ -153,7 +153,10 @@ struct L10n {
     var checkUpdates: String { t("检查更新", "Check for Updates") }
     var checkingUpdates: String { t("正在检查…", "Checking…") }
     var upToDate: String { t("当前已是最新版本", "You're up to date") }
-    var downloadNewVersion: String { t("前往下载新版", "Download Update") }
+    var installAndRelaunch: String { t("立即更新并重启", "Install & Relaunch") }
+    var downloadManually: String { t("手动下载", "Manual Download") }
+    var installingUpdate: String { t("正在安装并准备重启…", "Installing update…") }
+    func downloadingUpdate(_ pct: Int) -> String { t("正在下载更新 \(pct)%", "Downloading update \(pct)%") }
     func newVersionFound(_ v: String) -> String { t("发现新版本 v\(v)", "New version v\(v) available") }
 
     var msgCleanEmpty: String { t("程序坞很干净，没有滞留的已关闭应用", "Dock is already clean.") }

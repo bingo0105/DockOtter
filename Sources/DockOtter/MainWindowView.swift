@@ -843,22 +843,47 @@ struct MainWindowView: View {
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: 320)
                     }
-                    Button {
-                        updateChecker.openDownload(info.downloadURL)
-                    } label: {
-                        Text(l10n.downloadNewVersion)
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                            .background(Color(red: 0.11, green: 0.11, blue: 0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    HStack(spacing: 10) {
+                        Button {
+                            updateChecker.installUpdate(info, isChinese: l10n.isChinese)
+                        } label: {
+                            Text(l10n.installAndRelaunch)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                                .background(Color(red: 0.11, green: 0.11, blue: 0.12))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(l10n.downloadManually) {
+                            updateChecker.openDownload(info.downloadURL)
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
                 }
                 .padding(12)
                 .background(Color.black.opacity(0.04))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+            case .downloading(let progress):
+                VStack(spacing: 6) {
+                    ProgressView(value: progress)
+                        .frame(width: 220)
+                    Text(l10n.downloadingUpdate(Int(progress * 100)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            case .installing:
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(l10n.installingUpdate)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             case .failed(let message):
                 Text(message)
                     .font(.caption)
@@ -870,7 +895,11 @@ struct MainWindowView: View {
                     updateChecker.checkForUpdates(isChinese: l10n.isChinese)
                 }
                 .buttonStyle(.bordered)
-                .disabled(updateChecker.state == .checking)
+                .disabled(
+                    updateChecker.state == .checking
+                        || updateChecker.state == .installing
+                        || { if case .downloading = updateChecker.state { return true }; return false }()
+                )
 
                 Button("GitHub") {
                     NSWorkspace.shared.open(UpdateChecker.repoURL)
