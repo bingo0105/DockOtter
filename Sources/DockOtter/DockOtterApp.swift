@@ -109,7 +109,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
         let hostingController = NSHostingController(rootView: MainWindowView(manager: manager))
         let newWindow = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 720, height: 580),
+            contentRect: NSRect(x: 0, y: 0, width: 680, height: 736),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -120,9 +120,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         newWindow.isOpaque = false
         newWindow.backgroundColor = .clear
         newWindow.appearance = NSAppearance(named: .vibrantLight)
-        newWindow.minSize = NSSize(width: 660, height: 520)
+        newWindow.minSize = NSSize(width: 640, height: 560)
         newWindow.contentViewController = hostingController
-        newWindow.setContentSize(NSSize(width: 740, height: 600))
+        newWindow.setContentSize(NSSize(width: 680, height: 736))
         newWindow.isReleasedWhenClosed = false
         newWindow.delegate = self
         newWindow.center()
