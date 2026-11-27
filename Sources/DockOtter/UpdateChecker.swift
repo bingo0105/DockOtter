@@ -133,9 +133,10 @@ final class UpdateChecker: ObservableObject {
 
         state = .downloading(progress: 0.0)
 
-        Task {
+        Task { [weak self] in
+            guard let self else { return }
             do {
-                let dmgURL = try await downloadDMG(from: info.downloadURL) { [weak self] progress in
+                let dmgURL = try await self.downloadDMG(from: info.downloadURL) { [weak self] progress in
                     Task { @MainActor in
                         self?.state = .downloading(progress: progress)
                     }

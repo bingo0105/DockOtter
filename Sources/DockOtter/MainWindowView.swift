@@ -136,7 +136,7 @@ struct MainWindowView: View {
             }
         }
         .preferredColorScheme(.light)
-        .frame(minWidth: 640, idealWidth: 720, minHeight: 460, idealHeight: 500)
+        .frame(minWidth: 660, idealWidth: 720, minHeight: 500, idealHeight: 580)
         .onAppear {
             manager.checkAccessibilityPermission()
             manager.refresh()
