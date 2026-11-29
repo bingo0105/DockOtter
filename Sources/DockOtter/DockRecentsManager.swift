@@ -119,6 +119,13 @@ final class DockRecentsManager: ObservableObject {
         }
     }
 
+    /// 手动启动 App 时是否自动显示主窗口（开机自启始终静默）
+    @Published var showMainWindowOnLaunch: Bool {
+        didSet {
+            UserDefaults.standard.set(showMainWindowOnLaunch, forKey: Self.showWindowOnLaunchKey)
+        }
+    }
+
     @Published var appLanguage: AppLanguage {
         didSet {
             UserDefaults.standard.set(appLanguage.rawValue, forKey: Self.languageKey)
@@ -152,6 +159,7 @@ final class DockRecentsManager: ObservableObject {
     private static let autoCleanDelayKey = "DockOtter.autoCleanDelaySeconds"
     private static let doubleClickToCleanKey = "DockOtter.doubleClickToCleanEnabled"
     private static let showDockIconKey = "DockOtter.showDockIconWhenWindowOpen"
+    private static let showWindowOnLaunchKey = "DockOtter.showMainWindowOnLaunch"
     private static let whitelistKey = "DockOtter.whitelistedApps"
     private static let languageKey = "DockOtter.appLanguage"
 
@@ -175,6 +183,12 @@ final class DockRecentsManager: ObservableObject {
             self.showDockIconWhenWindowOpen = true
         } else {
             self.showDockIconWhenWindowOpen = UserDefaults.standard.bool(forKey: Self.showDockIconKey)
+        }
+
+        if UserDefaults.standard.object(forKey: Self.showWindowOnLaunchKey) == nil {
+            self.showMainWindowOnLaunch = true
+        } else {
+            self.showMainWindowOnLaunch = UserDefaults.standard.bool(forKey: Self.showWindowOnLaunchKey)
         }
 
         if let rawLang = UserDefaults.standard.string(forKey: Self.languageKey),

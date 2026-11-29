@@ -134,6 +134,8 @@ struct L10n {
     var secStartup: String { t("启动与显示", "Startup & Appearance") }
     var launchAtLoginTitle: String { t("开机自启动", "Launch at Login") }
     var launchAtLoginSub: String { t("登录 macOS 时自动在顶部菜单栏启动 DockOtter", "Automatically start DockOtter in the menu bar when you log in.") }
+    var showWindowOnLaunchTitle: String { t("手动打开时显示主窗口", "Show main window on launch") }
+    var showWindowOnLaunchSub: String { t("关闭后启动将直接静默驻留顶部菜单栏（开机自启默认静默）", "When off, launches quietly into the menu bar (Login items always start silently).") }
     var smartDockIconTitle: String { t("打开主窗口时在程序坞显示图标", "Show Dock icon when window is open") }
     var smartDockIconSub: String { t("主窗口打开时显示水獭图标，关闭主窗口后自动隐藏回顶部菜单栏", "Shows the Dock icon while the main window is open and hides it when closed.") }
     var languageTitle: String { t("界面语言", "Language") }

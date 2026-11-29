@@ -434,11 +434,18 @@ struct MainWindowView: View {
                             .buttonStyle(.bordered)
                             .disabled(manager.isCleaning)
 
-                            Button(l10n.remove) {
+                            Button {
                                 manager.removeSingleApp(app)
+                            } label: {
+                                Text(l10n.remove)
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(Color(red: 0.11, green: 0.11, blue: 0.12))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                             }
-                            .controlSize(.small)
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.plain)
                             .disabled(manager.isCleaning)
                         }
                         .padding(.vertical, 2)
@@ -735,6 +742,15 @@ struct MainWindowView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(l10n.launchAtLoginTitle)
                         Text(l10n.launchAtLoginSub)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Toggle(isOn: $manager.showMainWindowOnLaunch) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(l10n.showWindowOnLaunchTitle)
+                        Text(l10n.showWindowOnLaunchSub)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

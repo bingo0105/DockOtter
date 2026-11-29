@@ -145,6 +145,7 @@ final class StatusBarPopoverController: NSObject, NSWindowDelegate {
     private var panel: NSPanel?
     private var cancellables = Set<AnyCancellable>()
     private var globalClickMonitor: Any?
+    private var localKeyMonitor: Any?
     private var singleClickTask: Task<Void, Never>?
     private var lastClickTime: TimeInterval = 0
     private let menuBarIcon = MenuBarIconRenderer.otterTemplateIcon()
@@ -187,6 +188,13 @@ final class StatusBarPopoverController: NSObject, NSWindowDelegate {
             .store(in: &cancellables)
 
         manager.$lastActionMessage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.resizePopoverIfVisible()
+            }
+            .store(in: &cancellables)
+
+        manager.$hasAccessibilityPermission
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.resizePopoverIfVisible()
@@ -327,12 +335,24 @@ final class StatusBarPopoverController: NSObject, NSWindowDelegate {
                 self?.closePopover()
             }
         }
+        // 支持按 ESC 键关闭菜单栏弹窗
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+            if event.keyCode == 53, self?.panel?.isVisible == true {
+                self?.closePopover()
+                return nil
+            }
+            return event
+        }
     }
 
     private func removeGlobalClickMonitor() {
         if let monitor = globalClickMonitor {
             NSEvent.removeMonitor(monitor)
             globalClickMonitor = nil
+        }
+        if let keyMonitor = localKeyMonitor {
+            NSEvent.removeMonitor(keyMonitor)
+            localKeyMonitor = nil
         }
     }
 }
@@ -359,7 +379,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             Task { @MainActor in
-                MainWindowController.shared.show(manager: DockRecentsManager.shared)
+                let manager = DockRecentsManager.shared
+                let isLikelyLoginAutoStart = manager.launchAtLoginEnabled && ProcessInfo.processInfo.systemUptime < 90
+                if manager.showMainWindowOnLaunch && !isLikelyLoginAutoStart {
+                    MainWindowController.shared.show(manager: manager)
+                }
             }
         }
     }
