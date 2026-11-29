@@ -485,8 +485,27 @@ final class DockRecentsManager: ObservableObject {
         }
 
         let runningSet = currentRunningAppMatchers()
-        let rawEntries = readRawRecentAppEntries()
 
+        // 已授权辅助功能时，优先直接读取 Dock 实时 AX 树（所见即所得，彻底消除 cfprefsd 缓存滞后导致角标不归零的问题）
+        if hasAccessibilityPermission, let liveApps = DockAccessibilityRemover.fetchLiveRecentApps() {
+            recentApps = liveApps.map { app in
+                let isRegularById = app.bundleIdentifier.map { runningSet.bundleIds.contains($0.lowercased()) } ?? false
+                let isRegularByPath = app.appPath.map { runningSet.paths.contains(normalizePath($0)) } ?? false
+                // 仅当 Dock 自身标记为运行且属于前台 .regular 应用时，视为运行中保留
+                let isRunningInDock = app.isRunning && (isRegularById || isRegularByPath)
+                return DockRecentApp(
+                    id: app.id,
+                    guid: app.guid,
+                    name: app.name,
+                    bundleIdentifier: app.bundleIdentifier,
+                    appPath: app.appPath,
+                    isRunning: isRunningInDock
+                )
+            }
+            return
+        }
+
+        let rawEntries = readRawRecentAppEntries()
         recentApps = rawEntries.enumerated().map { index, entry in
             parseEntry(entry, index: index, runningSet: runningSet)
         }
@@ -622,11 +641,16 @@ final class DockRecentsManager: ObservableObject {
 
         Task.detached(priority: .userInitiated) {
             let removedCount = DockAccessibilityRemover.removeRecentApps(targets)
-            try? await Task.sleep(nanoseconds: 250_000_000)
+            try? await Task.sleep(nanoseconds: 180_000_000)
             await MainActor.run {
                 self.isCleaning = false
                 self.refresh()
                 completion(removedCount)
+            }
+            // 二次复核，确保 Dock 收起动画结束后角标与列表 100% 同步归零
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            await MainActor.run {
+                self.refresh()
             }
         }
     }

@@ -22,6 +22,61 @@ enum DockAccessibilityRemover {
         }
     }
 
+    /// 从 Dock 实时 AX 树读取分隔线右侧当前实际显示的未固定应用（零缓存延迟，所见即所得）
+    static func fetchLiveRecentApps() -> [DockRecentApp]? {
+        guard isTrusted(),
+              let dockApp = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else {
+            return nil
+        }
+
+        let dockElement = AXUIElementCreateApplication(dockApp.processIdentifier)
+        guard let dockList = findDockList(in: dockElement) else {
+            return nil
+        }
+
+        let items = children(of: dockList)
+        var passedSeparator = false
+        var results: [DockRecentApp] = []
+
+        for (index, item) in items.enumerated() {
+            let subrole = stringAttribute(item, kAXSubroleAttribute) ?? ""
+            if subrole == "AXSeparatorDockItem" {
+                passedSeparator = true
+                continue
+            }
+
+            guard passedSeparator, subrole == "AXApplicationDockItem" else { continue }
+
+            let title = stringAttribute(item, kAXTitleAttribute) ?? "Unknown App"
+            let url = urlAttribute(item, kAXURLAttribute)
+            let appPath = url?.standardizedFileURL.path
+            let bundleId = url.flatMap { Bundle(url: $0)?.bundleIdentifier }
+            let axIsRunning = boolAttribute(item, "AXIsApplicationRunning") ?? false
+
+            let id: String
+            if let bundleId {
+                id = "ax-bid-\(bundleId.lowercased())"
+            } else if let appPath {
+                id = "ax-path-\(normalizePath(appPath))"
+            } else {
+                id = "ax-idx-\(index)-\(title)"
+            }
+
+            results.append(
+                DockRecentApp(
+                    id: id,
+                    guid: nil,
+                    name: title,
+                    bundleIdentifier: bundleId,
+                    appPath: appPath,
+                    isRunning: axIsRunning
+                )
+            )
+        }
+
+        return results
+    }
+
     /// 逐个平滑移除指定的已关闭最近 App（仅操作分隔线右侧的未运行最近应用，绝不误删左侧固定 App）
     static func removeRecentApps(_ targets: [DockRecentApp]) -> Int {
         guard isTrusted(), !targets.isEmpty else { return 0 }
