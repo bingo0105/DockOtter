@@ -506,17 +506,17 @@ final class DockRecentsManager: ObservableObject {
         // 已授权辅助功能时，优先直接读取 Dock 实时 AX 树（所见即所得，彻底消除 cfprefsd 缓存滞后导致角标不归零的问题）
         if hasAccessibilityPermission, let liveApps = DockAccessibilityRemover.fetchLiveRecentApps() {
             recentApps = liveApps.map { app in
-                let isRegularById = app.bundleIdentifier.map { runningSet.bundleIds.contains($0.lowercased()) } ?? false
-                let isRegularByPath = app.appPath.map { runningSet.paths.contains(normalizePath($0)) } ?? false
-                // 仅当 Dock 自身标记为运行且属于前台 .regular 应用时，视为运行中保留
-                let isRunningInDock = app.isRunning && (isRegularById || isRegularByPath)
+                let isRunningById = app.bundleIdentifier.map { runningSet.bundleIds.contains($0.lowercased()) } ?? false
+                let isRunningByPath = app.appPath.map { runningSet.paths.contains(normalizePath($0)) } ?? false
+                // 只要 Dock 标记运行中，或系统进程表里进程仍在运行，均视为运行中保留
+                let isStillRunning = app.isRunning || isRunningById || isRunningByPath
                 return DockRecentApp(
                     id: app.id,
                     guid: app.guid,
                     name: app.name,
                     bundleIdentifier: app.bundleIdentifier,
                     appPath: app.appPath,
-                    isRunning: isRunningInDock
+                    isRunning: isStillRunning
                 )
             }
             return
@@ -544,10 +544,9 @@ final class DockRecentsManager: ObservableObject {
         var bundleIds = Set<String>()
         var paths = Set<String>()
 
-        // 仅将 Dock 栏带运行小圆点的前台应用（.regular）视为“运行中保留”；
-        // 退回顶部菜单栏的 .accessory / .prohibited 后台应用若滞留 Dock，可安全移除图标而不影响其后台运行。
-        for app in NSWorkspace.shared.runningApplications
-            where !app.isTerminated && app.activationPolicy == .regular {
+        // 只要进程尚未彻底退出（无论 .regular 还是 .accessory），macOS Dock 右键菜单都只提供「退出/强制退出」而不提供「从程序坞中移除」，
+        // 因此必须跳过所有仍在运行的进程，避免弹开无效菜单。
+        for app in NSWorkspace.shared.runningApplications where !app.isTerminated {
             if let bid = app.bundleIdentifier?.lowercased() {
                 bundleIds.insert(bid)
             }

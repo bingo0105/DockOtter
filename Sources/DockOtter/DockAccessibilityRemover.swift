@@ -165,21 +165,26 @@ enum DockAccessibilityRemover {
             return false
         }
 
-        // 3. 优先在一级菜单中查找「从程序坞中移除」，找不到再展开「选项 / Options」子菜单查找
+        // 3. 若一级菜单中出现「退出 / 强制退出」，说明该进程仍存活，Dock 不提供移除项，立刻关闭菜单退出
+        if hasQuitOrForceQuitItem(in: menu) {
+            dismissMenu(menu)
+            return false
+        }
+
+        // 4. 优先在一级菜单中查找「从程序坞中移除」，找不到再读取「选项 / Options」子菜单查找
         if let directRemoveItem = findRemoveMenuItem(in: menu) {
             let pressed = AXUIElementPerformAction(directRemoveItem, kAXPressAction as CFString) == .success
             if !pressed {
-                AXUIElementPerformAction(menu, kAXCancelAction as CFString)
+                dismissMenu(menu)
             }
             return pressed
         }
 
         if let optionsItem = findOptionsMenuItem(in: menu) {
-            // 某些 macOS 版本下子菜单需要短暂等待或选中后才会填充子元素
+            // macOS Dock 的子菜单通常已直接挂载在 optionsItem 的 children 中，优先直接读取，避免无效点击
             var subMenu = findChildMenu(in: optionsItem)
             if subMenu == nil {
-                _ = AXUIElementPerformAction(optionsItem, kAXPressAction as CFString)
-                for _ in 0..<15 {
+                for _ in 0..<6 {
                     Thread.sleep(forTimeInterval: 0.015)
                     if let found = findChildMenu(in: optionsItem) {
                         subMenu = found
@@ -191,14 +196,36 @@ enum DockAccessibilityRemover {
             if let subMenu, let removeItem = findRemoveMenuItem(in: subMenu) {
                 let pressed = AXUIElementPerformAction(removeItem, kAXPressAction as CFString) == .success
                 if !pressed {
-                    AXUIElementPerformAction(menu, kAXCancelAction as CFString)
+                    dismissMenu(menu)
                 }
                 return pressed
             }
         }
 
-        // 未找到移除项时关闭菜单，避免残留在屏幕上
+        // 未找到移除项时彻底关闭菜单，绝不残留在屏幕上
+        dismissMenu(menu)
+        return false
+    }
+
+    private static func dismissMenu(_ menu: AXUIElement) {
         AXUIElementPerformAction(menu, kAXCancelAction as CFString)
+        // 补发 ESC 键确保 Dock 原生弹出菜单 100% 关闭
+        if let source = CGEventSource(stateID: .hidSystemState),
+           let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: true),
+           let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 53, keyDown: false) {
+            keyDown.post(tap: .cghidEventTap)
+            keyUp.post(tap: .cghidEventTap)
+        }
+    }
+
+    private static func hasQuitOrForceQuitItem(in menu: AXUIElement) -> Bool {
+        let quitKeywords = ["强制退出", "強制結束", "force quit", "退出", "結束", "quit"]
+        for item in children(of: menu) {
+            let title = (stringAttribute(item, kAXTitleAttribute) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if quitKeywords.contains(where: { title == $0 || title.hasPrefix($0) }) {
+                return true
+            }
+        }
         return false
     }
 
