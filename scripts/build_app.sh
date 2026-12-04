@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="DockOtter"
 EXEC_NAME="DockOtter"
-VERSION="1.1.0"
+VERSION="1.1.1"
 BUNDLE_ID="com.dockotter.app"
 DIST_DIR="${ROOT_DIR}/dist"
 APP_DIR="${DIST_DIR}/${APP_NAME}.app"

@@ -114,6 +114,11 @@ final class UpdateChecker: ObservableObject {
 
     /// 应用内直接下载 DMG、静默挂载校验、原子替换当前 .app 并自动重启
     func installUpdate(_ info: ReleaseUpdateInfo, isChinese: Bool) {
+        // 防重入锁：下载或安装进行中时忽略重复点击
+        if case .downloading = state { return }
+        if case .installing = state { return }
+        if case .checking = state { return }
+
         guard info.isDMGAsset, Self.isTrustedGitHubURL(info.downloadURL) else {
             openDownload(info.downloadURL)
             return
@@ -135,30 +140,38 @@ final class UpdateChecker: ObservableObject {
 
         Task { [weak self] in
             guard let self else { return }
+            var tempDMGURL: URL?
+            var stagedAppURL: URL?
             do {
                 let dmgURL = try await self.downloadDMG(from: info.downloadURL) { [weak self] progress in
                     Task { @MainActor in
                         self?.state = .downloading(progress: progress)
                     }
                 }
+                tempDMGURL = dmgURL
 
                 self.state = .installing
 
-                let stagedAppURL = try await Task.detached(priority: .userInitiated) {
+                let staged = try await Task.detached(priority: .userInitiated) {
                     try Self.extractAndStageApp(fromDMG: dmgURL, intoParentDir: parentDir)
                 }.value
+                stagedAppURL = staged
 
                 try? FileManager.default.removeItem(at: dmgURL)
+                tempDMGURL = nil
 
                 // 启动脱离进程脚本：等待当前进程退出 → 原子替换 .app → 清理隔离属性 → 重新打开新版
                 try Self.launchRelaunchHelper(
                     currentPID: ProcessInfo.processInfo.processIdentifier,
                     targetAppPath: currentAppURL.path,
-                    stagedAppPath: stagedAppURL.path
+                    stagedAppPath: staged.path
                 )
 
                 NSApplication.shared.terminate(nil)
             } catch {
+                // 失败路径统一清理临时文件，避免残留垃圾
+                if let tempDMGURL { try? FileManager.default.removeItem(at: tempDMGURL) }
+                if let stagedAppURL { try? FileManager.default.removeItem(at: stagedAppURL) }
                 self.state = .failed(isChinese ? "自动更新失败：\(error.localizedDescription)" : "Update failed: \(error.localizedDescription)")
             }
         }
@@ -170,6 +183,10 @@ final class UpdateChecker: ObservableObject {
         let (bytes, response) = try await URLSession.shared.bytes(from: url)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw NSError(domain: "DockOtterUpdater", code: 1, userInfo: [NSLocalizedDescriptionKey: "下载失败"])
+        }
+        // 校验重定向后的最终响应仍为 HTTPS
+        if let finalURL = http.url, finalURL.scheme?.lowercased() != "https" {
+            throw NSError(domain: "DockOtterUpdater", code: 5, userInfo: [NSLocalizedDescriptionKey: "不安全的下载链接"])
         }
 
         let expectedLength = http.expectedContentLength
@@ -292,8 +309,10 @@ final class UpdateChecker: ObservableObject {
     }
 
     private static func cleanVersion(_ raw: String) -> String {
-        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "^[vV]", with: "", options: .regularExpression)
+        // 剥离 -beta.1 / +build 等后缀，确保核心语义版本号准确比较
+        return trimmed.split(whereSeparator: { $0 == "-" || $0 == "+" }).first.map(String.init) ?? trimmed
     }
 
     private static func isNewerVersion(remote: String, local: String) -> Bool {

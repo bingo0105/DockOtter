@@ -22,6 +22,38 @@ enum DockAccessibilityRemover {
         }
     }
 
+    /// 读取 Dock 左侧常驻固定应用（persistent-apps）的匹配集合，防止自定义空白分隔块导致误判
+    private static func persistentAppMatchers() -> (bundleIds: Set<String>, paths: Set<String>) {
+        var bundleIds = Set<String>()
+        var paths = Set<String>()
+        let dockDomain = "com.apple.dock" as CFString
+        guard let raw = CFPreferencesCopyAppValue("persistent-apps" as CFString, dockDomain) as? [[String: Any]] else {
+            return (bundleIds, paths)
+        }
+        for entry in raw {
+            guard let tileData = entry["tile-data"] as? [String: Any] else { continue }
+            if let bid = tileData["bundle-identifier"] as? String {
+                bundleIds.insert(bid.lowercased())
+            }
+            if let fileData = tileData["file-data"] as? [String: Any],
+               let urlStr = fileData["_CFURLString"] as? String,
+               let url = URL(string: urlStr) {
+                paths.insert(normalizePath(url.standardizedFileURL.path))
+            }
+        }
+        return (bundleIds, paths)
+    }
+
+    private static func isPersistentApp(bundleId: String?, appPath: String?, matchers: (bundleIds: Set<String>, paths: Set<String>)) -> Bool {
+        if let bid = bundleId?.lowercased(), matchers.bundleIds.contains(bid) {
+            return true
+        }
+        if let path = appPath.map(normalizePath), matchers.paths.contains(path) {
+            return true
+        }
+        return false
+    }
+
     /// 从 Dock 实时 AX 树读取分隔线右侧当前实际显示的未固定应用（零缓存延迟，所见即所得）
     static func fetchLiveRecentApps() -> [DockRecentApp]? {
         guard isTrusted(),
@@ -34,6 +66,7 @@ enum DockAccessibilityRemover {
             return nil
         }
 
+        let persistent = persistentAppMatchers()
         let items = children(of: dockList)
         var passedSeparator = false
         var results: [DockRecentApp] = []
@@ -51,6 +84,12 @@ enum DockAccessibilityRemover {
             let url = urlAttribute(item, kAXURLAttribute)
             let appPath = url?.standardizedFileURL.path
             let bundleId = url.flatMap { Bundle(url: $0)?.bundleIdentifier }
+
+            // 硬排除左侧常驻固定应用（即使 Dock 中添加了自定义空白分隔块也绝不误判）
+            if isPersistentApp(bundleId: bundleId, appPath: appPath, matchers: persistent) {
+                continue
+            }
+
             let axIsRunning = boolAttribute(item, "AXIsApplicationRunning") ?? false
 
             let id: String
@@ -174,8 +213,9 @@ enum DockAccessibilityRemover {
         return nil
     }
 
-    /// 仅在第一个分隔线（AXSeparatorDockItem）之后查找匹配的未运行应用图标
+    /// 仅在第一个分隔线（AXSeparatorDockItem）之后查找匹配的未运行应用图标，并硬排除 persistent-apps
     private static func findRecentClosedDockItem(matching target: DockRecentApp, in dockList: AXUIElement) -> AXUIElement? {
+        let persistent = persistentAppMatchers()
         let items = children(of: dockList)
         var passedSeparator = false
 
@@ -198,9 +238,18 @@ enum DockAccessibilityRemover {
                 continue
             }
 
+            let itemURL = urlAttribute(item, kAXURLAttribute)
+            let itemPath = itemURL?.standardizedFileURL.path
+            let itemBid = itemURL.flatMap { Bundle(url: $0)?.bundleIdentifier }
+
+            // 硬排除左侧常驻固定应用
+            if isPersistentApp(bundleId: itemBid, appPath: itemPath, matchers: persistent) {
+                continue
+            }
+
             // 优先按应用文件路径精确匹配
-            if let targetPath, let itemURL = urlAttribute(item, kAXURLAttribute) {
-                if normalizePath(itemURL.path) == targetPath {
+            if let targetPath, let itemPath {
+                if normalizePath(itemPath) == targetPath {
                     return item
                 }
             }

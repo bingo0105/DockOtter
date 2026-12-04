@@ -224,8 +224,10 @@ final class DockRecentsManager: ObservableObject {
         let name = app.name.lowercased()
 
         return whitelistedApps.contains { item in
-            if let bid, let itemBid = item.bundleIdentifier?.lowercased(), bid == itemBid {
-                return true
+            let itemBid = item.bundleIdentifier?.lowercased()
+            // 双方都有 bundleIdentifier 时，严格以 bundleIdentifier 为准，避免同名不同包误匹配
+            if let bid, let itemBid {
+                return bid == itemBid
             }
             if let path, let itemPath = item.appPath.map(normalizePath), path == itemPath {
                 return true
@@ -283,8 +285,9 @@ final class DockRecentsManager: ObservableObject {
         let name = app.name.lowercased()
 
         return whitelistedApps.contains { item in
-            if let bid, let itemBid = item.bundleIdentifier?.lowercased(), bid == itemBid {
-                return true
+            let itemBid = item.bundleIdentifier?.lowercased()
+            if let bid, let itemBid {
+                return bid == itemBid
             }
             if let itemPath = item.appPath.map(normalizePath), path == itemPath {
                 return true

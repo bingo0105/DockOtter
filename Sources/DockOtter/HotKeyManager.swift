@@ -7,6 +7,7 @@ final class GlobalHotKeyManager {
     private var hotKeyRef: EventHotKeyRef?
     private var eventHandlerRef: EventHandlerRef?
     private let onTrigger: () -> Void
+    private(set) var isRegistered: Bool = false
 
     private static let hotKeySignature: OSType = 0x444F5452 // "DOTR"
     private static let hotKeyID: UInt32 = 1
@@ -62,7 +63,7 @@ final class GlobalHotKeyManager {
         let modifiers = UInt32(cmdKey | optionKey | controlKey)
         let hotKeyID = EventHotKeyID(signature: Self.hotKeySignature, id: Self.hotKeyID)
 
-        RegisterEventHotKey(
+        let status = RegisterEventHotKey(
             keyCode,
             modifiers,
             hotKeyID,
@@ -70,6 +71,7 @@ final class GlobalHotKeyManager {
             0,
             &hotKeyRef
         )
+        isRegistered = (status == noErr)
     }
 
     func unregister() {

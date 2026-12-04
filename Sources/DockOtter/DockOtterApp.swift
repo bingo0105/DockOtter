@@ -234,8 +234,9 @@ final class StatusBarPopoverController: NSObject, NSWindowDelegate {
             return
         }
 
-        // 若弹窗当前已打开，单击直接收起
+        // 若弹窗当前已打开，单击直接收起并重置时间戳，避免快速再点被误判成双击清理
         if let panel, panel.isVisible {
+            lastClickTime = 0
             closePopover()
             return
         }
@@ -369,6 +370,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyManager: GlobalHotKeyManager?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 单实例保护：若已有其他 DockOtter 实例在运行，激活它并退出重复实例
+        if let bundleID = Bundle.main.bundleIdentifier {
+            let currentPID = ProcessInfo.processInfo.processIdentifier
+            let existing = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+                .first { $0.processIdentifier != currentPID && !$0.isTerminated }
+            if let existing {
+                existing.activate(options: [.activateIgnoringOtherApps])
+                NSApp.terminate(nil)
+                return
+            }
+        }
+
         setupMainMenu()
 
         Task { @MainActor in

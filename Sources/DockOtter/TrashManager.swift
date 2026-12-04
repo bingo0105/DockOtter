@@ -62,11 +62,19 @@ final class TrashManager: ObservableObject {
 
                 if result.success {
                     self.showMessage(isChinese ? "废纸篓已清空" : "Trash emptied")
+                } else if let err = result.error, err.contains("-1743") {
+                    self.showMessage(
+                        isChinese
+                            ? "缺少权限：请在「系统设置 → 隐私与安全性 → 自动化」允许 DockOtter 控制访达"
+                            : "Permission needed: allow DockOtter to control Finder in System Settings → Automation"
+                    )
+                } else if let err = result.error, err.contains("-128") {
+                    self.showMessage(isChinese ? "已取消清空" : "Canceled")
                 } else {
                     self.showMessage(
                         isChinese
-                            ? "清空失败：请在「系统设置 → 隐私与安全性 → 自动化」允许 DockOtter 控制访达"
-                            : "Failed: allow DockOtter to control Finder in System Settings → Automation"
+                            ? "清空未完成：部分文件可能正在被占用或已锁定"
+                            : "Could not empty Trash: some items may be in use or locked"
                     )
                 }
             }
@@ -92,13 +100,16 @@ final class TrashManager: ObservableObject {
 
     private nonisolated static func inspectUserTrash() -> TrashSummary? {
         let trashURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
-        guard let urls = try? FileManager.default.contentsOfDirectory(
+        guard let rawUrls = try? FileManager.default.contentsOfDirectory(
             at: trashURL,
             includingPropertiesForKeys: [.fileSizeKey, .totalFileAllocatedSizeKey, .isDirectoryKey],
-            options: [.skipsHiddenFiles]
+            options: []
         ) else {
             return nil
         }
+
+        // 不跳过用户删除的隐藏文件（如 .env / .gitignore），仅排除系统元数据 .DS_Store
+        let urls = rawUrls.filter { $0.lastPathComponent != ".DS_Store" }
 
         var totalBytes: Int64 = 0
         for url in urls {

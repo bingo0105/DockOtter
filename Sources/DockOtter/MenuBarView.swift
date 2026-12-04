@@ -79,7 +79,7 @@ struct MenuBarView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(trashManager.isEmptying || trashManager.isEmptyKnown)
+                .disabled(trashManager.isEmptying)
                 .help(l10n.emptyTrash)
 
                 Button {

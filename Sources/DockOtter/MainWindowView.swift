@@ -526,7 +526,7 @@ struct MainWindowView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .disabled(trashManager.isEmptying || trashManager.isEmptyKnown)
+                    .disabled(trashManager.isEmptying)
                 }
                 .padding(.vertical, 2)
             }
