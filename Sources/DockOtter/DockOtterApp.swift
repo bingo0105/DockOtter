@@ -253,10 +253,17 @@ final class StatusBarPopoverController: NSObject, NSWindowDelegate {
     func showPopover() {
         manager.refresh()
 
-        let contentView = MenuBarView(manager: manager) { [weak self] in
-            self?.closePopover()
-            MainWindowController.shared.show(manager: DockRecentsManager.shared)
-        }
+        let contentView = MenuBarView(
+            manager: manager,
+            onOpenMainWindow: { [weak self] in
+                self?.closePopover()
+                MainWindowController.shared.show(manager: DockRecentsManager.shared)
+            },
+            onEmptyTrash: { [weak self] in
+                self?.closePopover()
+                TrashManager.shared.confirmAndEmptyTrash(isChinese: DockRecentsManager.shared.l10n.isChinese)
+            }
+        )
 
         let hosting = NSHostingController(rootView: contentView)
         hosting.view.wantsLayer = true

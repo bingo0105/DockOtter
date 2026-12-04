@@ -32,7 +32,9 @@ struct OtterSwitchToggleStyle: ToggleStyle {
 
 struct MenuBarView: View {
     @ObservedObject var manager: DockRecentsManager
+    @ObservedObject private var trashManager = TrashManager.shared
     var onOpenMainWindow: () -> Void = {}
+    var onEmptyTrash: () -> Void = {}
 
     private var l10n: L10n { manager.l10n }
 
@@ -68,7 +70,21 @@ struct MenuBarView: View {
                 }
 
                 Button {
+                    onEmptyTrash()
+                } label: {
+                    Image(systemName: trashManager.isEmptyKnown ? "trash" : "trash.fill")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(trashManager.isEmptying || trashManager.isEmptyKnown)
+                .help(l10n.emptyTrash)
+
+                Button {
                     manager.refresh()
+                    trashManager.refresh()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 11.5, weight: .medium))
@@ -255,6 +271,7 @@ struct MenuBarView: View {
         .onAppear {
             manager.checkAccessibilityPermission()
             manager.refresh()
+            trashManager.refresh()
         }
     }
 }

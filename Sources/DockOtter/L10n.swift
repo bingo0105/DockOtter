@@ -103,6 +103,18 @@ struct L10n {
     var disabled: String { t("已关闭", "Disabled") }
     var addApp: String { t("添加应用…", "Add App…") }
 
+    // MARK: - Trash
+    var secTrash: String { t("废纸篓", "Trash") }
+    var emptyTrash: String { t("清空废纸篓", "Empty Trash") }
+    var trashIsEmpty: String { t("废纸篓是空的", "Trash is empty") }
+    var trashReady: String { t("一键清空系统废纸篓", "Empty macOS Trash with one click") }
+    func trashItemsSummary(count: Int, size: String?) -> String {
+        if let size, !size.isEmpty {
+            return t("\(count) 个项目 · 约 \(size)", "\(count) item\(count == 1 ? "" : "s") · \(size)")
+        }
+        return t("\(count) 个项目", "\(count) item\(count == 1 ? "" : "s")")
+    }
+
     // MARK: - Sections & Descriptions
     var secClosedApps: String { t("已关闭的滞留应用", "Quit Apps Lingering in Dock") }
     var secRunningApps: String { t("正在运行的最近应用（自动保留）", "Running Recent Apps (Kept)") }

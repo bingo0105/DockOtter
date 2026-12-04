@@ -70,6 +70,7 @@ enum MainTab: String, CaseIterable, Identifiable {
 struct MainWindowView: View {
     @ObservedObject var manager: DockRecentsManager
     @ObservedObject private var updateChecker = UpdateChecker.shared
+    @ObservedObject private var trashManager = TrashManager.shared
     @State private var selectedTab: MainTab = .overview
     @State private var isSidebarVisible: Bool = true
     @State private var whitelistSearchText: String = ""
@@ -140,6 +141,7 @@ struct MainWindowView: View {
         .onAppear {
             manager.checkAccessibilityPermission()
             manager.refresh()
+            trashManager.refresh()
         }
     }
 
@@ -474,6 +476,59 @@ struct MainWindowView: View {
                         }
                     }
                 }
+            }
+
+            Section(l10n.secTrash) {
+                HStack(spacing: 12) {
+                    Image(systemName: trashManager.isEmptyKnown ? "trash" : "trash.fill")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(trashManager.isEmptyKnown ? Color.secondary : Color(red: 0.11, green: 0.11, blue: 0.12))
+                        .frame(width: 28, height: 28)
+                        .background(Color.black.opacity(0.05))
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let count = trashManager.itemCount {
+                            Text(count == 0 ? l10n.trashIsEmpty : l10n.trashItemsSummary(count: count, size: trashManager.formattedSize))
+                                .font(.callout.weight(.medium))
+                        } else {
+                            Text(l10n.trashReady)
+                                .font(.callout.weight(.medium))
+                        }
+                        if let msg = trashManager.lastMessage {
+                            Text(msg)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Spacer()
+
+                    Button {
+                        trashManager.confirmAndEmptyTrash(isChinese: l10n.isChinese)
+                    } label: {
+                        HStack(spacing: 5) {
+                            if trashManager.isEmptying {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                            Text(l10n.emptyTrash)
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .foregroundStyle(trashManager.isEmptyKnown ? Color.secondary : Color.red)
+                        .padding(.horizontal, 11)
+                        .frame(height: 26)
+                        .background(trashManager.isEmptyKnown ? Color.black.opacity(0.04) : Color.red.opacity(0.10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .stroke(trashManager.isEmptyKnown ? Color.black.opacity(0.06) : Color.red.opacity(0.22), lineWidth: 0.8)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(trashManager.isEmptying || trashManager.isEmptyKnown)
+                }
+                .padding(.vertical, 2)
             }
         }
         .formStyle(.grouped)

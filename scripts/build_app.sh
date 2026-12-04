@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="DockOtter"
 EXEC_NAME="DockOtter"
-VERSION="1.0.5"
+VERSION="1.1.0"
 BUNDLE_ID="com.dockotter.app"
 DIST_DIR="${ROOT_DIR}/dist"
 APP_DIR="${DIST_DIR}/${APP_NAME}.app"
@@ -66,6 +66,8 @@ cat > "${APP_DIR}/Contents/Info.plist" <<EOF
     <string>13.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>DockOtter 需要控制访达（Finder）以执行原生清空废纸篓操作。</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
