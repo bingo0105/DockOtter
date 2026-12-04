@@ -550,10 +550,29 @@ struct MainWindowView: View {
                     }
                 }
 
-                Picker(l10n.debounceDelay, selection: $manager.autoCleanDelaySeconds) {
-                    Text(l10n.t("1 秒", "1 sec")).tag(1.0)
-                    Text(l10n.t("1.5 秒（推荐）", "1.5 sec (Recommended)")).tag(1.5)
-                    Text(l10n.t("3 秒", "3 sec")).tag(3.0)
+                LabeledContent(l10n.debounceDelay) {
+                    HStack(spacing: 6) {
+                        TextField(
+                            "",
+                            value: $manager.autoCleanDelaySeconds,
+                            format: .number.precision(.fractionLength(0...1))
+                        )
+                        .textFieldStyle(.roundedBorder)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 58)
+
+                        Text(l10n.t("秒", "s"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+
+                        Stepper(
+                            "",
+                            value: $manager.autoCleanDelaySeconds,
+                            in: 0.5...60.0,
+                            step: 0.5
+                        )
+                        .labelsHidden()
+                    }
                 }
                 .disabled(!manager.autoCleanEnabled)
             }

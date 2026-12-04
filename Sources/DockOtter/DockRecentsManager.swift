@@ -100,7 +100,12 @@ final class DockRecentsManager: ObservableObject {
 
     @Published var autoCleanDelaySeconds: Double {
         didSet {
-            UserDefaults.standard.set(autoCleanDelaySeconds, forKey: Self.autoCleanDelayKey)
+            let clamped = min(60.0, max(0.5, autoCleanDelaySeconds))
+            if clamped != autoCleanDelaySeconds {
+                autoCleanDelaySeconds = clamped
+                return
+            }
+            UserDefaults.standard.set(clamped, forKey: Self.autoCleanDelayKey)
         }
     }
 
