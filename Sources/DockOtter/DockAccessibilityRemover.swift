@@ -114,27 +114,25 @@ enum DockAccessibilityRemover {
         }
 
         let persistent = persistentAppMatchers()
-        let batchAttrs = [kAXSubroleAttribute, kAXTitleAttribute, kAXURLAttribute, "AXIsApplicationRunning"] as CFArray
         var passedSeparator = false
         var results: [AXDockAppInfo] = []
 
         for item in children(of: dockList) {
-            var valuesRef: CFArray?
-            guard AXUIElementCopyMultipleAttributeValues(item, batchAttrs, [], &valuesRef) == .success,
-                  let vals = valuesRef as? [Any], vals.count == 4 else { continue }
-
-            let subrole = (vals[0] as? String) ?? ""
+            // 先单独读取所有 Dock 元素都支持的 subrole，避免对分隔线批量请求不支持的 URL/Running 属性导致被跳过
+            let subrole = (axValue(item, kAXSubroleAttribute) as String?) ?? ""
             if subrole == "AXSeparatorDockItem" {
                 passedSeparator = true
                 continue
             }
             guard passedSeparator, subrole == "AXApplicationDockItem" else { continue }
 
-            let title = (vals[1] as? String) ?? "Unknown App"
-            let url = (vals[2] as? URL) ?? (vals[2] as? String).flatMap(URL.init(string:))
+            let title = (axValue(item, kAXTitleAttribute) as String?) ?? "Unknown App"
+            let rawURL: Any? = axValue(item, kAXURLAttribute)
+            let url = (rawURL as? URL) ?? (rawURL as? String).flatMap(URL.init(string:))
             let path = url?.standardizedFileURL.path
             let bid = url.flatMap { AppMetadataCache.bundleIdentifier(forAppURL: $0) }
-            let isRunning = (vals[3] as? Bool) ?? (vals[3] as? NSNumber)?.boolValue ?? false
+            let rawRunning: Any? = axValue(item, "AXIsApplicationRunning")
+            let isRunning = (rawRunning as? Bool) ?? (rawRunning as? NSNumber)?.boolValue ?? false
 
             if let b = bid?.lowercased(), persistent.bundleIds.contains(b) { continue }
             if let p = path.map(PathNormalizer.normalize), persistent.paths.contains(p) { continue }
